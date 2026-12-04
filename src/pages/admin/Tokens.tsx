@@ -4,6 +4,8 @@ import FormToken from "../../components/admin/FormToken";
 import TabelaTokens from "../../components/admin/TabelaTokens";
 import TokenGerado from "../../components/admin/TokenGerado";
 import LayoutAdmin from "../../components/layout/LayoutAdmin";
+import Button from "../../components/ui/Button";
+import Modal from "../../components/ui/Modal";
 import { useTokens } from "../../hooks/queries/useTokens";
 import type { NovoTokenAcesso, TokenAcesso } from "../../schemas/token";
 import { revogarToken } from "../../services/tokens";
@@ -11,17 +13,18 @@ import { revogarToken } from "../../services/tokens";
 function Tokens() {
   const { tokens, carregando, erro, atualizar } = useTokens();
   const [tokenGerado, setTokenGerado] = useState<NovoTokenAcesso | null>(null);
+  const [tokenParaRevogar, setTokenParaRevogar] = useState<TokenAcesso | null>(
+    null,
+  );
   const [erroOperacao, setErroOperacao] = useState("");
 
-  async function revogar(token: TokenAcesso) {
-    if (
-      !window.confirm(`Revogar o token emitido para "${token.emitido_para}"?`)
-    ) {
-      return;
-    }
+  async function confirmarRevogacao() {
+    if (!tokenParaRevogar) return;
+    const { id } = tokenParaRevogar;
+    setTokenParaRevogar(null);
     setErroOperacao("");
     try {
-      await revogarToken(token.id);
+      await revogarToken(id);
       await atualizar();
     } catch (erroRevogacao) {
       console.error("Erro ao revogar token:", erroRevogacao);
@@ -76,8 +79,25 @@ function Tokens() {
         <TabelaTokens
           tokens={tokens}
           carregando={carregando}
-          onRevogar={(token) => void revogar(token)}
+          onRevogar={setTokenParaRevogar}
         />
+
+        <Modal
+          aberto={tokenParaRevogar !== null}
+          titulo="Revogar token"
+          onFechar={() => setTokenParaRevogar(null)}
+        >
+          <p className="mb-4">
+            Revogar o token emitido para "{tokenParaRevogar?.emitido_para}"?
+          </p>
+          <Button
+            type="button"
+            variante="perigo"
+            onClick={() => void confirmarRevogacao()}
+          >
+            Revogar
+          </Button>
+        </Modal>
       </div>
     </LayoutAdmin>
   );

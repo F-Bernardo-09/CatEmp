@@ -3,6 +3,8 @@ import type { ButtonHTMLAttributes } from "react";
 const variantes = {
   primario: "bg-primary text-text-inverse hover:bg-primary-hover",
   contorno: "border border-text-inverse/30 text-text-inverse hover:bg-white/10",
+  secundario: "border border-border text-text hover:bg-surface",
+  perigo: "bg-red-700 text-white hover:bg-red-800",
 };
 
 const tamanhos = {
