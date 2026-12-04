@@ -15,7 +15,9 @@ function Home() {
           Sua loja online, com a sua identidade.
         </h1>
         <p className="mt-4 max-w-2xl text-base text-text-secondary sm:text-lg">
-          O CATEMP permite que cada empreendedora tenha seu próprio espaço exclusivo de divulgação de produtos e serviços, catálogo organizado e atendimento direto pelo WhatsApp.
+          O CATEMP permite que cada empreendedora tenha seu próprio espaço
+          exclusivo de divulgação de produtos e serviços, catálogo organizado e
+          atendimento direto pelo WhatsApp.
         </p>
 
         <div className="mt-8 flex flex-wrap justify-center gap-4">
