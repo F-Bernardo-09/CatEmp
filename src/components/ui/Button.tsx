@@ -1,15 +1,37 @@
 import type { ButtonHTMLAttributes } from "react";
 
-type BotaoProps = ButtonHTMLAttributes<HTMLButtonElement>;
+const variantes = {
+  primario: "bg-primary text-text-inverse hover:bg-primary-hover",
+  contorno: "border border-text-inverse/30 text-text-inverse hover:bg-white/10",
+};
 
-function Button({ children, className = "", ...props }: BotaoProps) {
+const tamanhos = {
+  sm: "px-4 py-2",
+  md: "px-6 py-3",
+};
+
+type BotaoProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variante?: keyof typeof variantes;
+  tamanho?: keyof typeof tamanhos;
+  larguraTotal?: boolean;
+};
+
+function Button({
+  children,
+  className = "",
+  variante = "primario",
+  tamanho = "md",
+  larguraTotal = true,
+  ...props
+}: BotaoProps) {
   return (
     <button
       className={`
-        w-full rounded-button bg-primary px-6 py-3
-        text-sm font-semibold text-text-inverse
-        transition-colors hover:bg-primary-hover
+        rounded-button text-sm font-semibold transition-colors
         disabled:cursor-not-allowed disabled:opacity-50
+        ${variantes[variante]}
+        ${tamanhos[tamanho]}
+        ${larguraTotal ? "w-full" : ""}
         ${className}
       `}
       {...props}
