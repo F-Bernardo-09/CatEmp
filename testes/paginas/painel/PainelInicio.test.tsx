@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import PainelInicio from "./PainelInicio";
+import PainelInicio from "../../../src/pages/painel/PainelInicio";
 
 const mocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
@@ -10,9 +10,9 @@ const mocks = vi.hoisted(() => ({
   obterResumoPainel: vi.fn(),
 }));
 
-vi.mock("../../hooks/useAuth", () => mocks);
-vi.mock("../../hooks/useLojaDoUsuario", () => mocks);
-vi.mock("../../services/resumoPainel", () => mocks);
+vi.mock("../../../src/hooks/useAuth", () => mocks);
+vi.mock("../../../src/hooks/useLojaDoUsuario", () => mocks);
+vi.mock("../../../src/services/resumoPainel", () => mocks);
 
 describe("PainelInicio", () => {
   beforeEach(() => {
@@ -48,7 +48,7 @@ describe("PainelInicio", () => {
     expect(mocks.obterResumoPainel).toHaveBeenCalledWith("loja-1");
   });
 
-  it("avisa quando a loja está suspensa", () => {
+  it("avisa quando a loja está suspensa", async () => {
     mocks.useLojaDoUsuario.mockReturnValue({
       loja: {
         id: "loja-1",
@@ -66,6 +66,7 @@ describe("PainelInicio", () => {
       </MemoryRouter>,
     );
 
+    expect(await screen.findByText("4")).toBeInTheDocument();
     expect(screen.getByText("Loja inativa")).toBeInTheDocument();
     expect(
       screen.getByText(/sua loja está suspensa e não aparece/i),

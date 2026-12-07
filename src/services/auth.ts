@@ -1,6 +1,12 @@
 import { supabase } from "../lib/supabase";
 import type { Usuario } from "../types/database";
 
+/** Encerra só a sessão deste dispositivo, sem derrubar as outras. */
+async function encerrarSessaoLocal() {
+  const { error } = await supabase.auth.signOut({ scope: "local" });
+  if (error) throw error;
+}
+
 export async function entrar(email: string, senha: string) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
@@ -11,12 +17,18 @@ export async function entrar(email: string, senha: string) {
     throw error;
   }
 
-  const perfil = await obterPerfil(data.user.id);
+  let perfil: Usuario | null;
+
+  try {
+    perfil = await obterPerfil(data.user.id);
+  } catch (erroPerfil) {
+    // Evita sessão órfã: o login funcionou, mas o app não conseguiu seguir.
+    await supabase.auth.signOut({ scope: "local" });
+    throw erroPerfil;
+  }
 
   if (!perfil || perfil.situacao !== "ativa") {
-    const { error: erroSaida } = await supabase.auth.signOut();
-    if (erroSaida) throw erroSaida;
-
+    await encerrarSessaoLocal();
     throw new Error("A conta não possui um perfil ativo.");
   }
 
@@ -24,11 +36,7 @@ export async function entrar(email: string, senha: string) {
 }
 
 export async function sair() {
-  const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    throw error;
-  }
+  await encerrarSessaoLocal();
 }
 
 export async function obterSessao() {

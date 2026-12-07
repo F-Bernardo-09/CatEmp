@@ -2,9 +2,12 @@ import type { InputHTMLAttributes } from "react";
 
 type InputProps = InputHTMLAttributes<HTMLInputElement>;
 
-function Input({ className = "", ...props }: InputProps) {
+function Input({ className, ...props }: InputProps) {
   return (
-    <input className={`form-control ${className}`} {...props} />
+    <input
+      className={["form-control", className].filter(Boolean).join(" ")}
+      {...props}
+    />
   );
 }
 

@@ -16,8 +16,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
-    "rootDir": "./src",
+    "rootDir": ".",
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "testes"]
 }

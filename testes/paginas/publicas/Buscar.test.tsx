@@ -1,19 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import Buscar from "./Buscar";
+import Buscar from "../../../src/pages/publicas/Buscar";
 
 const mocks = vi.hoisted(() => ({
-  buscarLojaPorSlug: vi.fn(),
   listarCategoriasPublicasDaLoja: vi.fn(),
   listarItensCatalogoDaLoja: vi.fn(),
 }));
 
-vi.mock("../../services/lojas", () => ({
-  buscarLojaPorSlug: mocks.buscarLojaPorSlug,
-}));
-vi.mock("../../services/catalogo", () => ({
+vi.mock("../../../src/services/catalogo", () => ({
   listarCategoriasPublicasDaLoja: mocks.listarCategoriasPublicasDaLoja,
   listarItensCatalogoDaLoja: mocks.listarItensCatalogoDaLoja,
 }));
@@ -52,11 +48,17 @@ const item = {
   em_destaque: false,
 };
 
+function ContextoLoja() {
+  return <Outlet context={loja} />;
+}
+
 function renderBusca() {
   return render(
     <MemoryRouter initialEntries={["/minha-loja/buscar"]}>
       <Routes>
-        <Route path="/:slug/buscar" element={<Buscar />} />
+        <Route path="/:slug" element={<ContextoLoja />}>
+          <Route path="buscar" element={<Buscar />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   );
@@ -65,7 +67,6 @@ function renderBusca() {
 describe("Buscar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.buscarLojaPorSlug.mockResolvedValue(loja);
     mocks.listarCategoriasPublicasDaLoja.mockResolvedValue([]);
     mocks.listarItensCatalogoDaLoja.mockResolvedValue({
       itens: [item],
@@ -154,7 +155,9 @@ describe("Buscar", () => {
         initialEntries={["/minha-loja/buscar?categoria=Cortinas"]}
       >
         <Routes>
-          <Route path="/:slug/buscar" element={<Buscar />} />
+          <Route path="/:slug" element={<ContextoLoja />}>
+            <Route path="buscar" element={<Buscar />} />
+          </Route>
         </Routes>
       </MemoryRouter>,
     );
@@ -173,25 +176,5 @@ describe("Buscar", () => {
       );
     });
     expect(screen.getByRole("option", { name: "Cortinas" })).toBeInTheDocument();
-  });
-
-  it("permite tentar novamente quando a loja falha ao carregar", async () => {
-    mocks.buscarLojaPorSlug
-      .mockRejectedValueOnce(new Error("Falha temporária"))
-      .mockResolvedValueOnce(loja);
-
-    renderBusca();
-
-    expect(
-      await screen.findByRole("heading", {
-        name: "Não foi possível carregar a loja",
-      }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-
-    expect(
-      await screen.findByRole("heading", { name: "Vaso Aurora" }),
-    ).toBeInTheDocument();
   });
 });

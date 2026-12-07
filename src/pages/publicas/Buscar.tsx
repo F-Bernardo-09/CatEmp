@@ -1,39 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useOutletContext, useSearchParams } from "react-router";
 
-import CabecalhoLoja from "../../components/layout/CabecalhoLoja";
-import Rodape from "../../components/layout/Rodape";
+import CardItemCatalogo from "../../components/catalogo/CardItemCatalogo";
+import Alerta from "../../components/ui/Alerta";
+import Button from "../../components/ui/Button";
 import type { ItemCatalogoResumo } from "../../schemas/item";
 import type { Loja } from "../../schemas/loja";
-import { buscarLojaPorSlug } from "../../services/lojas";
 import {
   listarCategoriasPublicasDaLoja,
   listarItensCatalogoDaLoja,
 } from "../../services/catalogo";
 
-function formatarPreco(valor: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(valor);
-}
-
 function Buscar() {
-  const { slug } = useParams<{ slug: string }>();
+  const loja = useOutletContext<Loja>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [loja, setLoja] = useState<Loja | null>(null);
   const [itens, setItens] = useState<ItemCatalogoResumo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [temMais, setTemMais] = useState(false);
   const [pagina, setPagina] = useState(1);
-  const [categorias, setCategorias] = useState<{ id: string; nome: string; slug: string }[]>([]);
-  const [naoEncontrada, setNaoEncontrada] = useState(false);
-  const [erroLoja, setErroLoja] = useState("");
+  const [categorias, setCategorias] = useState<
+    { id: string; nome: string; slug: string }[]
+  >([]);
   const [erroCategorias, setErroCategorias] = useState("");
   const [erroItens, setErroItens] = useState("");
   const [paginaComErro, setPaginaComErro] = useState<number | null>(null);
-  const [tentativaLoja, setTentativaLoja] = useState(0);
   const [tentativaCategorias, setTentativaCategorias] = useState(0);
   const requisicaoItens = useRef(0);
 
@@ -47,52 +38,6 @@ function Buscar() {
   const busca = searchParams.get("q") ?? "";
 
   useEffect(() => {
-    let ativa = true;
-    setLoja(null);
-    setNaoEncontrada(false);
-    setErroLoja("");
-    setCategorias([]);
-    setItens([]);
-
-    if (!slug) {
-      setNaoEncontrada(true);
-      return () => {
-        ativa = false;
-      };
-    }
-
-    const slugLoja = slug;
-    async function carregarLoja() {
-      try {
-        const lojaEncontrada = await buscarLojaPorSlug(slugLoja);
-        if (!ativa) return;
-
-        if (!lojaEncontrada || lojaEncontrada.situacao !== "ativa") {
-          setNaoEncontrada(true);
-          return;
-        }
-        setLoja(lojaEncontrada);
-      } catch (err) {
-        console.error("Erro ao carregar loja para busca:", err);
-        if (ativa) {
-          setErroLoja(
-            err instanceof Error
-              ? err.message
-              : "Não foi possível carregar a loja.",
-          );
-        }
-      }
-    }
-
-    void carregarLoja();
-    return () => {
-      ativa = false;
-    };
-  }, [slug, tentativaLoja]);
-
-  useEffect(() => {
-    if (!loja) return;
-
     let ativa = true;
     setErroCategorias("");
     void listarCategoriasPublicasDaLoja(loja.id)
@@ -114,7 +59,7 @@ function Buscar() {
     return () => {
       ativa = false;
     };
-  }, [loja, tentativaCategorias]);
+  }, [loja.id, tentativaCategorias]);
 
   async function carregarItens(
     proximaPagina = 1,
@@ -167,7 +112,6 @@ function Buscar() {
   }
 
   useEffect(() => {
-    if (!loja) return;
     const idRequisicao = ++requisicaoItens.current;
     setPagina(1);
     setItens([]);
@@ -178,7 +122,10 @@ function Buscar() {
     void carregarItens(1, idRequisicao);
   }, [loja, modalidade, categoria, busca]);
 
-  function alterarFiltro(chave: "modalidade" | "categoria" | "q", valor: string) {
+  function alterarFiltro(
+    chave: "modalidade" | "categoria" | "q",
+    valor: string,
+  ) {
     const params = new URLSearchParams(searchParams);
 
     if (valor) {
@@ -190,65 +137,20 @@ function Buscar() {
     setSearchParams(params);
   }
 
-  if (naoEncontrada) {
-    return (
-      <div className="flex min-h-screen flex-col bg-page text-text">
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold text-text">Loja não encontrada</h1>
-          <p className="mt-2 text-text-secondary">
-            A loja que você está tentando acessar não existe ou está desativada.
-          </p>
-        </main>
-        <Rodape />
-      </div>
-    );
-  }
-
-  if (erroLoja) {
-    return (
-      <div className="flex min-h-screen flex-col bg-page text-text">
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
-          <h1 className="text-2xl font-bold text-text">
-            Não foi possível carregar a loja
-          </h1>
-          <p role="alert" className="mt-2 text-text-secondary">
-            {erroLoja}
-          </p>
-          <button
-            type="button"
-            onClick={() => setTentativaLoja((tentativa) => tentativa + 1)}
-            className="mt-4 rounded-button bg-primary px-6 py-3 text-sm font-semibold text-text-inverse"
-          >
-            Tentar novamente
-          </button>
-        </main>
-        <Rodape />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-screen flex-col bg-page text-text">
-      {loja ? (
-        <CabecalhoLoja loja={loja} />
-      ) : (
-        <header className="bg-primary px-5 py-4 text-text-inverse sm:py-5">
-          <div className="mx-auto max-w-7xl">
-            <span className="font-bold">Carregando loja...</span>
-          </div>
-        </header>
-      )}
-
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-8">
+    <main className="page-body">
         <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <nav className="text-xs text-text-secondary">
-              <Link to={`/${slug}`} className="hover:text-primary">
-                {loja?.nome_comercial ?? "Loja"}
+            <nav
+              aria-label="Trilha de navegação"
+              className="text-xs text-text-secondary"
+            >
+              <Link to={`/${loja.slug}`} className="hover:text-primary">
+                {loja.nome_comercial}
               </Link>{" "}
               / <span>Busca</span>
             </nav>
-            <h1 className="mt-1 text-3xl font-bold text-text">Buscar produtos e serviços</h1>
+            <h1 className="page-title">Buscar produtos e serviços</h1>
           </div>
 
           <section aria-labelledby="filtro-modalidade">
@@ -261,13 +163,9 @@ function Buscar() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
+                aria-pressed={!modalidade}
                 onClick={() => alterarFiltro("modalidade", "")}
-                className={[
-                  "rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                  !modalidade
-                    ? "bg-primary text-text-inverse"
-                    : "border border-border bg-white text-text hover:bg-surface",
-                ].join(" ")}
+                className="chip"
               >
                 Todas
               </button>
@@ -275,13 +173,9 @@ function Buscar() {
                 <button
                   key={tipo}
                   type="button"
+                  aria-pressed={modalidade === tipo}
                   onClick={() => alterarFiltro("modalidade", tipo)}
-                  className={[
-                    "rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                    modalidade === tipo
-                      ? "bg-primary text-text-inverse"
-                      : "border border-border bg-white text-text hover:bg-surface",
-                  ].join(" ")}
+                  className="chip"
                 >
                   {tipo === "aluguel" ? "Aluguel" : "Venda"}
                 </button>
@@ -290,7 +184,7 @@ function Buscar() {
           </section>
         </header>
 
-        <section className="rounded-card border border-border bg-card p-4">
+        <section className="card p-4">
           <div className="grid gap-4 md:grid-cols-2">
             <label className="form-field">
               <span className="form-label">Buscar na loja</span>
@@ -307,7 +201,9 @@ function Buscar() {
               <select
                 className="form-control"
                 value={categoria}
-                onChange={(evento) => alterarFiltro("categoria", evento.target.value)}
+                onChange={(evento) =>
+                  alterarFiltro("categoria", evento.target.value)
+                }
               >
                 <option value="">Todas as tags</option>
                 {categorias.map((cat) => (
@@ -321,110 +217,74 @@ function Buscar() {
         </section>
 
         {erroCategorias && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+          <Alerta
+            tipo="aviso"
+            papel="alert"
+            acao={{
+              rotulo: "Tentar novamente",
+              onClick: () =>
+                setTentativaCategorias((tentativa) => tentativa + 1),
+            }}
           >
-            <span>Não foi possível carregar as categorias: {erroCategorias}</span>
-            <button
-              type="button"
-              onClick={() =>
-                setTentativaCategorias((tentativa) => tentativa + 1)
-              }
-              className="font-semibold underline"
-            >
-              Tentar novamente
-            </button>
-          </div>
+            Não foi possível carregar as categorias: {erroCategorias}
+          </Alerta>
         )}
 
         {erroItens && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-          >
-            <span>Não foi possível carregar os itens: {erroItens}</span>
-            <button
-              type="button"
-              onClick={() => {
+          <Alerta
+            acao={{
+              rotulo: "Tentar novamente",
+              onClick: () => {
                 if (loja) {
                   void carregarItens(
                     paginaComErro ?? 1,
                     requisicaoItens.current,
                   );
                 }
-              }}
-              className="font-semibold underline"
-            >
-              Tentar novamente
-            </button>
-          </div>
+              },
+            }}
+          >
+            Não foi possível carregar os itens: {erroItens}
+          </Alerta>
         )}
 
         {carregando ? (
-          <p className="text-sm text-text-secondary">Carregando itens da loja...</p>
+          <div role="status" className="page-state">
+            Carregando itens da loja...
+          </div>
         ) : erroItens && itens.length === 0 ? null : itens.length === 0 ? (
-          <div className="rounded-card border border-dashed border-border bg-card p-8 text-center text-sm text-text-secondary">
+          <div className="empty-state">
             Nenhum item encontrado nesta loja para os filtros atuais.
           </div>
         ) : (
           <>
+            <h2 className="sr-only">Resultados</h2>
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {itens.map((item) => (
-                <article key={item.id} className="overflow-hidden rounded-card border border-border bg-card shadow-sm transition hover:shadow-md">
-                  <Link to={`/${slug}/item/${item.codigo_publico}`} className="block">
-                    <div className="h-56 overflow-hidden bg-surface">
-                      {item.foto_url ? (
-                        <img src={item.foto_url} alt={item.titulo} className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-sm text-text-secondary">
-                          Sem imagem
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-3 p-4">
-                      <span className="text-xs font-medium text-primary uppercase">
-                        {item.modalidade}
-                      </span>
-
-                      <div>
-                        <h2 className="text-xl font-semibold text-text">{item.titulo}</h2>
-                        <p className="mt-1 line-clamp-2 text-sm text-text-secondary">{item.descricao}</p>
-                      </div>
-
-                      <div className="flex items-center justify-between text-sm text-text-secondary">
-                        <strong className="text-base font-semibold text-text">
-                          {item.tipo === "servico" && "A partir de "}
-                          {formatarPreco(item.preco_base)}
-                        </strong>
-                      </div>
-                    </div>
-                  </Link>
-                </article>
+                <CardItemCatalogo
+                  key={item.id}
+                  item={item}
+                  slug={loja.slug}
+                />
               ))}
             </div>
 
             {temMais && !erroItens && (
               <div className="flex justify-center">
-                <button
-                  type="button"
+                <Button
+                  variante="secundario"
                   onClick={() => {
                     void carregarItens(pagina + 1, requisicaoItens.current);
                   }}
                   disabled={carregandoMais}
-                  className="rounded-button border border-border bg-white px-6 py-3 text-sm font-semibold text-text transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {carregandoMais ? "Carregando..." : "Carregar mais"}
-                </button>
+                </Button>
               </div>
             )}
           </>
         )}
-      </main>
-
-      <Rodape />
-    </div>
+    </main>
   );
 }
 

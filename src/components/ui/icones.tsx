@@ -56,3 +56,32 @@ export const IconeLixeira = ({ className }: IconeProps) => (
     <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   </IconeBase>
 );
+
+export const IconeCasa = ({ className }: IconeProps) => (
+  <IconeBase className={className}>
+    <path d="m3 10 9-7 9 7" />
+    <path d="M5 9v11h14V9M9 20v-6h6v6" />
+  </IconeBase>
+);
+
+export const IconeBusca = ({ className }: IconeProps) => (
+  <IconeBase className={className}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+  </IconeBase>
+);
+
+export const IconeCarrinho = ({ className }: IconeProps) => (
+  <IconeBase className={className}>
+    <path d="M3 4h2l2.2 11.5a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 2-1.6L21 8H6" />
+    <circle cx="10" cy="21" r="1" />
+    <circle cx="18" cy="21" r="1" />
+  </IconeBase>
+);
+
+export const IconePerfil = ({ className }: IconeProps) => (
+  <IconeBase className={className}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a8 8 0 0 1 16 0" />
+  </IconeBase>
+);

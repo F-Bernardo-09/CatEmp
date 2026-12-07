@@ -1,11 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import LayoutPainel from "../../components/layout/LayoutPainel";
+import Alerta from "../../components/ui/Alerta";
+import Button from "../../components/ui/Button";
 import { useLojaDoUsuario } from "../../hooks/useLojaDoUsuario";
-import { salvarLojaDoUsuario } from "../../services/lojas";
+import { mensagemDoErro } from "../../lib/erros";
 import type { Loja } from "../../schemas/loja";
+import { salvarLojaDoUsuario } from "../../services/lojas";
 
-const estadoInicial: Omit<Loja, "id" | "usuario_id" | "criado_em" | "atualizado_em"> = {
+// ATENÇÃO: "situacao" não deveria ser controlada pelo formulário.
+// Garanta no banco (RLS/trigger) que a lojista não altera a própria situação.
+const estadoInicial: Omit<
+  Loja,
+  "id" | "usuario_id" | "criado_em" | "atualizado_em"
+> = {
   nome_comercial: "",
   slug: "",
   descricao: "",
@@ -24,7 +32,8 @@ function PerfilLoja() {
   const { loja, carregando, erro, atualizar } = useLojaDoUsuario();
   const [formulario, setFormulario] = useState(estadoInicial);
   const [salvando, setSalvando] = useState(false);
-  const [mensagem, setMensagem] = useState("");
+  const [sucesso, setSucesso] = useState(false);
+  const [erroSalvar, setErroSalvar] = useState("");
 
   useEffect(() => {
     if (!loja) return;
@@ -45,17 +54,18 @@ function PerfilLoja() {
     });
   }, [loja]);
 
-  function atualizarCampo<T extends keyof typeof formulario>(campo: T, valor: (typeof formulario)[T]) {
-    setFormulario((atual) => ({
-      ...atual,
-      [campo]: valor,
-    }));
+  function atualizarCampo<T extends keyof typeof formulario>(
+    campo: T,
+    valor: (typeof formulario)[T],
+  ) {
+    setFormulario((atual) => ({ ...atual, [campo]: valor }));
   }
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setSalvando(true);
-    setMensagem("");
+    setSucesso(false);
+    setErroSalvar("");
 
     try {
       await salvarLojaDoUsuario({
@@ -63,13 +73,11 @@ function PerfilLoja() {
         whatsapp: formulario.whatsapp.replace(/\D/g, ""),
       });
       await atualizar();
-      setMensagem("Perfil da loja salvo com sucesso.");
-    } catch (erroSalvar) {
-      console.error("Erro ao salvar loja:", erroSalvar);
-      setMensagem(
-        erroSalvar instanceof Error
-          ? erroSalvar.message
-          : "Não foi possível salvar a loja.",
+      setSucesso(true);
+    } catch (erroOperacao) {
+      console.error("Erro ao salvar loja:", erroOperacao);
+      setErroSalvar(
+        mensagemDoErro(erroOperacao, "Não foi possível salvar a loja."),
       );
     } finally {
       setSalvando(false);
@@ -77,43 +85,39 @@ function PerfilLoja() {
   }
 
   const linkPublico = loja?.slug
-    ? `${window.location.origin}/loja/${loja.slug}`
-    : "Cadastre uma loja para gerar o link público.";
+    ? `${window.location.origin}/${loja.slug}`
+    : null;
 
   return (
     <LayoutPainel>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="panel-page">
+        <header className="page-header">
           <div>
-            <p className="text-sm text-text-secondary">Painel da loja</p>
-            <h1 className="mt-1 text-2xl font-bold text-text">Perfil da loja</h1>
+            <p className="page-eyebrow">Painel da loja</p>
+            <h1 className="page-title">Perfil da loja</h1>
           </div>
-          <span className="rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-text-secondary">
-            {loja?.situacao ?? "pendente"}
-          </span>
+          <span className="badge">{loja?.situacao ?? "pendente"}</span>
         </header>
 
-        {erro && (
-          <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {erro}
-          </p>
-        )}
-
-        {mensagem && (
-          <p className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-            {mensagem}
-          </p>
+        {erro && <Alerta>{erro}</Alerta>}
+        {erroSalvar && <Alerta>{erroSalvar}</Alerta>}
+        {sucesso && (
+          <Alerta tipo="sucesso">Perfil da loja salvo com sucesso.</Alerta>
         )}
 
         {carregando ? (
-          <p className="text-sm text-text-secondary">Carregando perfil da loja...</p>
+          <p role="status" className="text-sm text-text-secondary">
+            Carregando perfil da loja...
+          </p>
         ) : (
-          <form onSubmit={salvar} className="flex flex-col gap-6 rounded-card border border-border bg-card p-5">
-            <div className="rounded border border-border bg-white p-4">
+          <form onSubmit={salvar} className="card flex flex-col gap-6">
+            <div className="rounded-card border border-border bg-surface p-4">
               <p className="text-xs font-medium uppercase tracking-[0.08em] text-text-secondary">
                 Link público
               </p>
-              <p className="mt-2 break-all text-sm text-text">{linkPublico}</p>
+              <p className="mt-2 break-all text-sm text-text">
+                {linkPublico ?? "Salve a loja para gerar o link público."}
+              </p>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2">
@@ -122,7 +126,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.nome_comercial}
-                  onChange={(evento) => atualizarCampo("nome_comercial", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("nome_comercial", evento.target.value)
+                  }
                   required
                 />
               </label>
@@ -132,7 +138,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.slug}
-                  onChange={(evento) => atualizarCampo("slug", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("slug", evento.target.value)
+                  }
                   required
                 />
               </label>
@@ -142,7 +150,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.whatsapp}
-                  onChange={(evento) => atualizarCampo("whatsapp", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("whatsapp", evento.target.value)
+                  }
                   required
                   inputMode="numeric"
                 />
@@ -153,7 +163,9 @@ function PerfilLoja() {
                 <textarea
                   className="form-control min-h-28"
                   value={formulario.descricao ?? ""}
-                  onChange={(evento) => atualizarCampo("descricao", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("descricao", evento.target.value)
+                  }
                 />
               </label>
 
@@ -163,7 +175,9 @@ function PerfilLoja() {
                   className="form-control"
                   type="email"
                   value={formulario.email ?? ""}
-                  onChange={(evento) => atualizarCampo("email", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("email", evento.target.value)
+                  }
                 />
               </label>
 
@@ -172,7 +186,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.telefone ?? ""}
-                  onChange={(evento) => atualizarCampo("telefone", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("telefone", evento.target.value)
+                  }
                 />
               </label>
 
@@ -181,7 +197,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.bairro ?? ""}
-                  onChange={(evento) => atualizarCampo("bairro", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("bairro", evento.target.value)
+                  }
                 />
               </label>
 
@@ -190,7 +208,9 @@ function PerfilLoja() {
                 <input
                   className="form-control"
                   value={formulario.cidade ?? ""}
-                  onChange={(evento) => atualizarCampo("cidade", evento.target.value)}
+                  onChange={(evento) =>
+                    atualizarCampo("cidade", evento.target.value)
+                  }
                 />
               </label>
 
@@ -200,19 +220,17 @@ function PerfilLoja() {
                   className="form-control"
                   maxLength={2}
                   value={formulario.estado ?? ""}
-                  onChange={(evento) => atualizarCampo("estado", evento.target.value.toUpperCase())}
+                  onChange={(evento) =>
+                    atualizarCampo("estado", evento.target.value.toUpperCase())
+                  }
                 />
               </label>
             </div>
 
             <div className="flex items-center justify-end gap-3">
-              <button
-                type="submit"
-                disabled={salvando}
-                className="rounded-button bg-primary px-6 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
+              <Button type="submit" disabled={salvando}>
                 {salvando ? "Salvando..." : "Salvar perfil"}
-              </button>
+              </Button>
             </div>
           </form>
         )}

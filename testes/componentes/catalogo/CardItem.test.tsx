@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
-import CardItem from "./CardItem";
+
+import CardItem from "../../../src/components/catalogo/CardItem";
 
 const item = {
   id: "vaso-aurora",

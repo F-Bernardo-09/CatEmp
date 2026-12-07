@@ -2,10 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import LayoutPainel from "../../components/layout/LayoutPainel";
-import type {
-  Categoria,
-  ModalidadeCategoria,
-} from "../../schemas/categoria";
+import Alerta from "../../components/ui/Alerta";
+import Button from "../../components/ui/Button";
+import ModalConfirmacao from "../../components/ui/ModalConfirmacao";
+import { mensagemDoErro } from "../../lib/erros";
+import type { Categoria, ModalidadeCategoria } from "../../schemas/categoria";
 import {
   alterarSituacaoCategoria,
   atualizarCategoria,
@@ -14,21 +15,29 @@ import {
   listarCategorias,
 } from "../../services/categorias";
 
-function mensagemDoErro(erro: unknown): string {
-  return erro instanceof Error ? erro.message : "Não foi possível concluir a operação.";
-}
+const grupos: { modalidade: ModalidadeCategoria; titulo: string }[] = [
+  { modalidade: "aluguel", titulo: "Aluguel" },
+  { modalidade: "venda", titulo: "Venda" },
+];
 
 function Categorias() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [nome, setNome] = useState("");
   const [modalidade, setModalidade] = useState<ModalidadeCategoria>("aluguel");
-  const [categoriaEditando, setCategoriaEditando] = useState<string | null>(null);
+  const [categoriaEditando, setCategoriaEditando] = useState<string | null>(
+    null,
+  );
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [erroFormulario, setErroFormulario] = useState("");
+  const [categoriaParaExcluir, setCategoriaParaExcluir] =
+    useState<Categoria | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
 
+  // Só a carga inicial mostra "Carregando...". Depois a lista atualiza sem piscar.
   async function carregarCategorias() {
-    setCarregando(true);
     setErro("");
 
     try {
@@ -49,19 +58,20 @@ function Categorias() {
     setNome("");
     setModalidade("aluguel");
     setCategoriaEditando(null);
+    setErroFormulario("");
   }
 
   function editar(categoria: Categoria) {
     setCategoriaEditando(categoria.id);
     setNome(categoria.nome);
     setModalidade(categoria.modalidade);
-    setErro("");
+    setErroFormulario("");
   }
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setSalvando(true);
-    setErro("");
+    setErroFormulario("");
 
     try {
       if (categoriaEditando) {
@@ -74,7 +84,7 @@ function Categorias() {
       await carregarCategorias();
     } catch (erroSalvamento) {
       console.error("Erro ao salvar categoria:", erroSalvamento);
-      setErro(mensagemDoErro(erroSalvamento));
+      setErroFormulario(mensagemDoErro(erroSalvamento));
     } finally {
       setSalvando(false);
     }
@@ -95,53 +105,54 @@ function Categorias() {
     }
   }
 
-  async function remover(categoria: Categoria) {
-    if (
-      !window.confirm(
-        `Excluir a categoria "${categoria.nome}"? Itens associados podem impedir a exclusão.`,
-      )
-    ) {
+  function abrirExclusao(categoria: Categoria) {
+    setErroExclusao("");
+    setCategoriaParaExcluir(categoria);
+  }
+
+  async function confirmarExclusao() {
+    if (!categoriaParaExcluir) return;
+
+    setExcluindo(true);
+    setErroExclusao("");
+
+    try {
+      await excluirCategoria(categoriaParaExcluir.id);
+    } catch (erroOperacao) {
+      console.error("Erro ao excluir categoria:", erroOperacao);
+      setErroExclusao(
+        "Não foi possível excluir. Verifique se há itens associados e tente novamente.",
+      );
+      setExcluindo(false);
       return;
     }
 
-    setErro("");
-    try {
-      await excluirCategoria(categoria.id);
-      await carregarCategorias();
-    } catch (erroExclusao) {
-      console.error("Erro ao excluir categoria:", erroExclusao);
-      setErro(mensagemDoErro(erroExclusao));
-    }
+    if (categoriaEditando === categoriaParaExcluir.id) limparFormulario();
+    setExcluindo(false);
+    setCategoriaParaExcluir(null);
+    await carregarCategorias();
   }
-
-  const grupos: { modalidade: ModalidadeCategoria; titulo: string }[] = [
-    { modalidade: "aluguel", titulo: "Aluguel" },
-    { modalidade: "venda", titulo: "Venda" },
-  ];
 
   return (
     <LayoutPainel>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="panel-page">
+        <header className="page-header">
           <div>
-            <p className="text-sm text-text-secondary">Painel da loja</p>
-            <h1 className="mt-1 text-2xl font-bold text-text">Categorias</h1>
+            <p className="page-eyebrow">Painel da loja</p>
+            <h1 className="page-title">Categorias</h1>
           </div>
-          <Link
-            to="/painel"
-            className="text-sm font-medium text-text-secondary underline hover:text-text"
-          >
+          <Link to="/painel" className="link-muted">
             Voltar ao painel
           </Link>
         </header>
 
-        <form
-          onSubmit={salvar}
-          className="flex flex-col gap-4 rounded-card border border-border bg-card p-5"
-        >
-          <h2 className="text-lg font-semibold text-text">
+        {erro && <Alerta>{erro}</Alerta>}
+
+        <form onSubmit={salvar} className="card flex flex-col gap-4">
+          <h2 className="section-title">
             {categoriaEditando ? "Editar categoria" : "Adicionar categoria"}
           </h2>
+
           <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
             <label className="form-field">
               <span className="form-label">Nome</span>
@@ -153,10 +164,11 @@ function Categorias() {
                 required
               />
             </label>
+
             <label className="form-field">
               <span className="form-label">Modalidade</span>
               <select
-                className="form-control form-select"
+                className="form-control"
                 value={modalidade}
                 onChange={(evento) => {
                   const valor = evento.target.value;
@@ -170,27 +182,25 @@ function Categorias() {
               </select>
             </label>
           </div>
-          {erro && (
+
+          {erroFormulario && (
             <p role="alert" className="form-error">
-              {erro}
+              {erroFormulario}
             </p>
           )}
+
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={salvando}
-              className="rounded-button bg-primary px-6 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {salvando ? "Salvando..." : categoriaEditando ? "Salvar alterações" : "Adicionar"}
-            </button>
+            <Button type="submit" disabled={salvando}>
+              {salvando
+                ? "Salvando..."
+                : categoriaEditando
+                  ? "Salvar alterações"
+                  : "Adicionar"}
+            </Button>
             {categoriaEditando && (
-              <button
-                type="button"
-                onClick={limparFormulario}
-                className="rounded-button border border-border px-6 py-3 text-sm font-semibold text-text"
-              >
+              <Button variante="secundario" onClick={limparFormulario}>
                 Cancelar edição
-              </button>
+              </Button>
             )}
           </div>
         </form>
@@ -206,49 +216,57 @@ function Categorias() {
             );
 
             return (
-              <section key={grupo.modalidade} aria-labelledby={`titulo-${grupo.modalidade}`}>
+              <section
+                key={grupo.modalidade}
+                aria-labelledby={`titulo-${grupo.modalidade}`}
+              >
                 <h2
                   id={`titulo-${grupo.modalidade}`}
-                  className="mb-3 text-lg font-semibold text-text"
+                  className="section-title mb-3"
                 >
                   {grupo.titulo}
                 </h2>
+
                 {categoriasDoGrupo.length === 0 ? (
-                  <p className="text-sm text-text-secondary">
+                  <div className="empty-state">
                     Nenhuma categoria cadastrada.
-                  </p>
+                  </div>
                 ) : (
-                  <ul className="flex flex-col divide-y divide-border rounded-card border border-border bg-card">
+                  <ul className="list-card">
                     {categoriasDoGrupo.map((categoria) => (
-                      <li
-                        key={categoria.id}
-                        className="flex flex-wrap items-center justify-between gap-3 p-4"
-                      >
+                      <li key={categoria.id} className="list-row">
                         <div>
-                          <p className="font-medium text-text">{categoria.nome}</p>
+                          <p className="font-medium text-text">
+                            {categoria.nome}
+                          </p>
                           <p className="text-sm text-text-secondary">
-                            {categoria.situacao === "ativa" ? "Ativa" : "Inativa"}
+                            {categoria.situacao === "ativa"
+                              ? "Ativa"
+                              : "Inativa"}
                           </p>
                         </div>
-                        <div className="flex flex-wrap gap-3">
+
+                        <div className="flex flex-wrap gap-3 text-sm">
                           <button
                             type="button"
                             onClick={() => editar(categoria)}
-                            className="text-sm font-medium text-text underline"
+                            className="link-action"
                           >
                             Editar
                           </button>
                           <button
                             type="button"
                             onClick={() => void alternarSituacao(categoria)}
-                            className="text-sm font-medium text-text underline"
+                            className="link-action"
                           >
-                            {categoria.situacao === "ativa" ? "Inativar" : "Ativar"}
+                            {categoria.situacao === "ativa"
+                              ? "Inativar"
+                              : "Ativar"}
                           </button>
                           <button
                             type="button"
-                            onClick={() => void remover(categoria)}
-                            className="text-sm font-medium text-red-700 underline"
+                            onClick={() => abrirExclusao(categoria)}
+                            className="link-danger"
                           >
                             Excluir
                           </button>
@@ -261,6 +279,21 @@ function Categorias() {
             );
           })
         )}
+
+        <ModalConfirmacao
+          aberto={categoriaParaExcluir !== null}
+          titulo="Excluir categoria"
+          textoConfirmar="Excluir"
+          textoCarregando="Excluindo..."
+          variante="perigo"
+          carregando={excluindo}
+          erro={erroExclusao}
+          onConfirmar={() => void confirmarExclusao()}
+          onCancelar={() => setCategoriaParaExcluir(null)}
+        >
+          Excluir a categoria <strong>{categoriaParaExcluir?.nome}</strong>?
+          Itens associados podem impedir a exclusão.
+        </ModalConfirmacao>
       </div>
     </LayoutPainel>
   );

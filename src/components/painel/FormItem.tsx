@@ -1,5 +1,7 @@
 import { useParams } from "react-router";
 
+import Alerta from "../ui/Alerta";
+import Button from "../ui/Button";
 import LayoutPainel from "../layout/LayoutPainel";
 import EtapaAdicionais from "./forms-item/EtapaAdicionais";
 import EtapaCategorias from "./forms-item/EtapaCategorias";
@@ -46,7 +48,9 @@ function FormItem() {
   if (carregandoItem) {
     return (
       <LayoutPainel>
-        <p className="text-sm text-text-secondary">Carregando item…</p>
+        <p role="status" className="text-sm text-text-secondary">
+          Carregando item…
+        </p>
       </LayoutPainel>
     );
   }
@@ -54,22 +58,17 @@ function FormItem() {
   if (erroCarregar) {
     return (
       <LayoutPainel>
-        <p
-          role="alert"
-          className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-        >
-          {erroCarregar}
-        </p>
+        <Alerta>{erroCarregar}</Alerta>
       </LayoutPainel>
     );
   }
 
   return (
     <LayoutPainel>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <div className="panel-page max-w-3xl">
         <header>
-          <p className="text-sm text-text-secondary">Painel da loja</p>
-          <h1 className="mt-1 text-2xl font-bold text-text">
+          <p className="page-eyebrow">Painel da loja</p>
+          <h1 className="page-title">
             {modoEdicao ? "Editar item" : "Cadastrar item"}
           </h1>
         </header>
@@ -165,46 +164,29 @@ function FormItem() {
             aria-label="Navegação do formulário"
             className="flex flex-col gap-4 border-t border-border pt-6"
           >
-            {erroSalvar && (
-              <p
-                role="alert"
-                className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-              >
-                {erroSalvar}
-              </p>
-            )}
+            {erroSalvar && <Alerta>{erroSalvar}</Alerta>}
 
             <div className="flex items-center justify-between gap-3">
               {etapaAtual > 1 ? (
-                <button
-                  type="button"
+                <Button
+                  variante="secundario"
                   onClick={voltarEtapa}
                   disabled={salvando}
-                  className="rounded-button border border-border bg-card px-6 py-3 text-sm font-semibold text-text transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Voltar
-                </button>
+                </Button>
               ) : (
                 <span />
               )}
 
               {etapaAtual < totalEtapas ? (
-                <button
-                  type="button"
-                  onClick={avancarEtapa}
-                  disabled={salvando}
-                  className="rounded-button bg-primary px-8 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-                >
+                <Button onClick={avancarEtapa} disabled={salvando}>
                   Próximo
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="submit"
-                  disabled={salvando}
-                  className="rounded-button bg-primary px-8 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-                >
+                <Button type="submit" disabled={salvando}>
                   {salvando ? "Salvando…" : "Concluir"}
-                </button>
+                </Button>
               )}
             </div>
           </nav>

@@ -4,8 +4,8 @@ import FormToken from "../../components/admin/FormToken";
 import TabelaTokens from "../../components/admin/TabelaTokens";
 import TokenGerado from "../../components/admin/TokenGerado";
 import LayoutAdmin from "../../components/layout/LayoutAdmin";
-import Button from "../../components/ui/Button";
-import Modal from "../../components/ui/Modal";
+import Alerta from "../../components/ui/Alerta";
+import ModalConfirmacao from "../../components/ui/ModalConfirmacao";
 import { useTokens } from "../../hooks/queries/useTokens";
 import type { NovoTokenAcesso, TokenAcesso } from "../../schemas/token";
 import { revogarToken } from "../../services/tokens";
@@ -16,41 +16,44 @@ function Tokens() {
   const [tokenParaRevogar, setTokenParaRevogar] = useState<TokenAcesso | null>(
     null,
   );
-  const [erroOperacao, setErroOperacao] = useState("");
+  const [revogando, setRevogando] = useState(false);
+  const [erroRevogacao, setErroRevogacao] = useState("");
+
+  function abrirRevogacao(token: TokenAcesso) {
+    setErroRevogacao("");
+    setTokenParaRevogar(token);
+  }
 
   async function confirmarRevogacao() {
     if (!tokenParaRevogar) return;
-    const { id } = tokenParaRevogar;
-    setTokenParaRevogar(null);
-    setErroOperacao("");
+
+    setRevogando(true);
+    setErroRevogacao("");
+
     try {
-      await revogarToken(id);
-      await atualizar();
-    } catch (erroRevogacao) {
-      console.error("Erro ao revogar token:", erroRevogacao);
-      setErroOperacao(
-        erroRevogacao instanceof Error
-          ? erroRevogacao.message
-          : "Não foi possível revogar o token.",
-      );
+      await revogarToken(tokenParaRevogar.id);
+    } catch (erroOperacao) {
+      console.error("Erro ao revogar token:", erroOperacao);
+      setErroRevogacao("Não foi possível revogar o token. Tente novamente.");
+      setRevogando(false);
+      return;
     }
+
+    setRevogando(false);
+    setTokenParaRevogar(null);
+    void atualizar();
   }
 
   return (
     <LayoutAdmin>
-      <div className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 bg-white p-5 sm:p-8">
+      <div className="page">
         <header>
-          <p className="text-sm text-text-secondary">Administração</p>
-          <h1 className="mt-1 text-2xl font-bold text-text">
-            Tokens de acesso
-          </h1>
+          <p className="page-eyebrow">Administração</p>
+          <h1 className="page-title">Tokens de acesso</h1>
         </header>
 
         <FormToken
-          onInicio={() => {
-            setTokenGerado(null);
-            setErroOperacao("");
-          }}
+          onInicio={() => setTokenGerado(null)}
           onGerado={(novo) => {
             setTokenGerado(novo);
             void atualizar();
@@ -64,40 +67,28 @@ function Tokens() {
           />
         )}
 
-        {erroOperacao && (
-          <p role="alert" className="form-error">
-            {erroOperacao}
-          </p>
-        )}
-
-        {erro && (
-          <p role="alert" className="form-error">
-            {erro}
-          </p>
-        )}
+        {erro && <Alerta>{erro}</Alerta>}
 
         <TabelaTokens
           tokens={tokens}
           carregando={carregando}
-          onRevogar={setTokenParaRevogar}
+          onRevogar={abrirRevogacao}
         />
 
-        <Modal
+        <ModalConfirmacao
           aberto={tokenParaRevogar !== null}
           titulo="Revogar token"
-          onFechar={() => setTokenParaRevogar(null)}
+          textoConfirmar="Revogar"
+          textoCarregando="Revogando..."
+          variante="perigo"
+          carregando={revogando}
+          erro={erroRevogacao}
+          onConfirmar={() => void confirmarRevogacao()}
+          onCancelar={() => setTokenParaRevogar(null)}
         >
-          <p className="mb-4">
-            Revogar o token emitido para "{tokenParaRevogar?.emitido_para}"?
-          </p>
-          <Button
-            type="button"
-            variante="perigo"
-            onClick={() => void confirmarRevogacao()}
-          >
-            Revogar
-          </Button>
-        </Modal>
+          Revogar o token emitido para{" "}
+          <strong>{tokenParaRevogar?.emitido_para}</strong>?
+        </ModalConfirmacao>
       </div>
     </LayoutAdmin>
   );

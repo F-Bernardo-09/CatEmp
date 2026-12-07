@@ -1,21 +1,31 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
-import { useAuth } from "../../hooks/useAuth";
 import Button from "../../components/ui/Button";
-import Input from "../../components/ui/Input";
 import Erro from "../../components/ui/Erro";
+import Input from "../../components/ui/Input";
+import { useAuth } from "../../hooks/useAuth";
+
+/** Aceita só caminhos internos, para não virar redirecionamento aberto. */
+function destinoSeguro(valor: unknown): string | null {
+  return typeof valor === "string" &&
+    valor.startsWith("/") &&
+    !valor.startsWith("//")
+    ? valor
+    : null;
+}
 
 function Entrar() {
   const { entrar } = useAuth();
   const navegar = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
   const [carregando, setCarregando] = useState(false);
 
-  async function handleSubmit(evento: FormEvent<HTMLFormElement>) {
+  async function aoEnviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
 
     setErro("");
@@ -23,12 +33,12 @@ function Entrar() {
 
     try {
       const perfil = await entrar(email, senha);
+      const origem = destinoSeguro(
+        (location.state as { de?: unknown } | null)?.de,
+      );
+      const padrao = perfil.papel === "admin" ? "/admin/tokens" : "/painel";
 
-      if (perfil.papel === "admin") {
-        navegar("/admin/tokens");
-      } else {
-        navegar("/painel");
-      }
+      navegar(origem ?? padrao, { replace: true });
     } catch (erroLogin) {
       console.error("Erro ao entrar:", erroLogin);
       setErro(
@@ -57,9 +67,9 @@ function Entrar() {
           </p>
         </header>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="email" className="text-sm font-medium text-text">
+        <form onSubmit={aoEnviar} className="flex flex-col gap-5">
+          <div className="form-field">
+            <label htmlFor="email" className="form-label">
               E-mail
             </label>
 
@@ -73,8 +83,8 @@ function Entrar() {
             />
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label htmlFor="senha" className="text-sm font-medium text-text">
+          <div className="form-field">
+            <label htmlFor="senha" className="form-label">
               Senha
             </label>
 
@@ -91,7 +101,7 @@ function Entrar() {
           {erro && <Erro mensagem={erro} />}
 
           <div className="pt-2">
-            <Button type="submit" disabled={carregando}>
+            <Button type="submit" larguraTotal disabled={carregando}>
               {carregando ? "Entrando..." : "Entrar"}
             </Button>
           </div>

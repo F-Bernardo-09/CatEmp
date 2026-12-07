@@ -1,12 +1,21 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from "react-router";
 
 import Home from "../pages/publicas/Home";
 import Buscar from "../pages/publicas/Buscar";
 import Loja from "../pages/publicas/Loja";
+import PerfilLojaPublico from "../pages/publicas/PerfilLojaPublico";
 import DetalheItem from "../pages/publicas/DetalheItem";
 import Entrar from "../pages/publicas/Entrar";
 import Cadastro from "../pages/publicas/Cadastro";
 import Carrinho from "../pages/publicas/Carrinho";
+import CarrinhoPublico from "../pages/publicas/CarrinhoPublico";
 import Tokens from "../pages/admin/Tokens";
 import PainelInicio from "../pages/painel/PainelInicio";
 import PerfilLoja from "../pages/painel/PerfilLoja";
@@ -18,6 +27,20 @@ import NaoEncontrada from "../pages/NaoEncontrada";
 
 import RotaProtegida from "./guards/RotaProtegida";
 import RotaAdmin from "./guards/RotaAdmin";
+import LayoutLoja from "../components/layout/LayoutLoja";
+
+function RedirecionarRotaLegadaLoja() {
+  const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+
+  if (!slug) return <Navigate to="/" replace />;
+
+  const partes = location.pathname.split("/");
+  const caminhoFilho = partes.slice(3).join("/");
+  const pathname = `/${slug}${caminhoFilho ? `/${caminhoFilho}` : ""}`;
+
+  return <Navigate to={{ pathname, search: location.search }} replace />;
+}
 
 function AppRouter() {
   return (
@@ -27,7 +50,7 @@ function AppRouter() {
         <Route path="/" element={<Home />} />
         <Route path="/entrar" element={<Entrar />} />
         <Route path="/cadastro" element={<Cadastro />} />
-        <Route path="/carrinho" element={<Carrinho />} />
+        <Route path="/carrinho" element={<CarrinhoPublico />} />
 
         {/* Rotas administrativas e do painel */}
         <Route element={<RotaProtegida />}>
@@ -44,15 +67,17 @@ function AppRouter() {
           <Route path="/admin/tokens" element={<Tokens />} />
         </Route>
 
-        {/* Rotas no contexto exclusivo de cada loja */}
-        <Route path="/:slug" element={<Loja />} />
-        <Route path="/:slug/buscar" element={<Buscar />} />
-        <Route path="/:slug/item/:codigo" element={<DetalheItem />} />
+        <Route path="/:slug" element={<LayoutLoja />}>
+          <Route index element={<Loja />} />
+          <Route path="buscar" element={<Buscar />} />
+          <Route path="carrinho" element={<Carrinho />} />
+          <Route path="perfil" element={<PerfilLojaPublico />} />
+          <Route path="item/:codigo" element={<DetalheItem />} />
+        </Route>
 
-        {/* Rota legada para retrocompatibilidade /loja/:slug */}
-        <Route path="/loja/:slug" element={<Loja />} />
-        <Route path="/loja/:slug/buscar" element={<Buscar />} />
-        <Route path="/loja/:slug/item/:codigo" element={<DetalheItem />} />
+        {/* Os endereços legados são preservados por redirecionamento. */}
+        <Route path="/loja/:slug" element={<RedirecionarRotaLegadaLoja />} />
+        <Route path="/loja/:slug/*" element={<RedirecionarRotaLegadaLoja />} />
 
         <Route path="*" element={<NaoEncontrada />} />
       </Routes>

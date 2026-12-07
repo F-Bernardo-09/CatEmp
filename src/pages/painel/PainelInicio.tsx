@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import LayoutPainel from "../../components/layout/LayoutPainel";
+import Alerta from "../../components/ui/Alerta";
+import ButtonLink from "../../components/ui/ButtonLink";
 import { useAuth } from "../../hooks/useAuth";
 import { useLojaDoUsuario } from "../../hooks/useLojaDoUsuario";
 import type { ResumoPainel as ResumoPainelDados } from "../../services/resumoPainel";
@@ -90,25 +92,26 @@ function PainelInicio() {
   const dadosResumo =
     resumo ?? (!erroLoja && !erroResumo ? RESUMO_VAZIO : null);
 
+  const indicadores = [
+    { rotulo: "Itens publicados", valor: dadosResumo?.itensPublicados },
+    { rotulo: "Rascunhos", valor: dadosResumo?.itensRascunho },
+    { rotulo: "Fotos cadastradas", valor: dadosResumo?.fotosCadastradas },
+  ];
+
   return (
     <LayoutPainel>
       <div className="flex flex-col gap-8">
-        {/* Cabeçalho */}
         <header className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-sm text-text-secondary">Olá, {nomeUsuario}</p>
-
-            <h1 className="mt-1 text-2xl font-bold text-text">
-              Painel da loja
-            </h1>
-
+            <p className="page-eyebrow">Olá, {nomeUsuario}</p>
+            <h1 className="page-title">Painel da loja</h1>
             <p className="mt-1 text-sm text-text-secondary">
               Gerencie os produtos e serviços da sua loja.
             </p>
           </div>
 
           <div
-            className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-white text-lg font-bold text-text"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-card text-lg font-bold text-text"
             aria-hidden="true"
           >
             {nomeUsuario.charAt(0).toUpperCase()}
@@ -116,106 +119,67 @@ function PainelInicio() {
         </header>
 
         {loja && loja.situacao !== "ativa" && (
-          <aside
-            role="status"
-            className="rounded-card border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-          >
-            <p className="font-semibold">Loja inativa</p>
-            <p className="mt-1">{avisoLojaInativa(loja.situacao)}</p>
-            <Link
-              to="/painel/loja"
-              className="mt-2 inline-block font-semibold underline"
-            >
+          <Alerta tipo="aviso" titulo="Loja inativa">
+            <p>{avisoLojaInativa(loja.situacao)}</p>
+            <Link to="/painel/loja" className="link-action mt-2 inline-block">
               Ver configurações da loja
             </Link>
-          </aside>
+          </Alerta>
         )}
 
         {(erroLoja || erroResumo) && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          <Alerta
+            acao={{ rotulo: "Tentar novamente", onClick: tentarNovamente }}
           >
-            <span>{erroLoja || erroResumo}</span>
-            <button
-              type="button"
-              onClick={tentarNovamente}
-              className="font-semibold underline"
-            >
-              Tentar novamente
-            </button>
-          </div>
+            {erroLoja || erroResumo}
+          </Alerta>
         )}
 
-        {/* Ações principais */}
         <section
           aria-label="Ações principais"
           className="flex flex-col gap-3 sm:flex-row"
         >
-          <Link
-            to="/painel/itens/novo"
-            className="flex items-center justify-center rounded-button bg-primary px-6 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover"
-          >
+          <ButtonLink to="/painel/itens/novo">
             Adicionar produto/serviço
-          </Link>
+          </ButtonLink>
 
           {loja?.slug ? (
-            <Link
+            <ButtonLink
               to={`/${loja.slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center rounded-button border border-border bg-white px-6 py-3 text-sm font-semibold text-text transition-colors hover:bg-surface"
+              variante="secundario"
             >
               Ver minha loja pública ↗
-            </Link>
+              <span className="sr-only"> (abre em nova aba)</span>
+            </ButtonLink>
           ) : (
-            <Link
-              to="/painel/loja"
-              className="flex items-center justify-center rounded-button border border-border bg-white px-6 py-3 text-sm font-semibold text-text transition-colors hover:bg-surface"
-            >
+            <ButtonLink to="/painel/loja" variante="secundario">
               Configurar loja
-            </Link>
+            </ButtonLink>
           )}
         </section>
 
-        {/* Resumo da loja */}
         <section aria-labelledby="resumo-titulo">
-          <h2 id="resumo-titulo" className="mb-4 text-lg font-bold text-text">
+          <h2 id="resumo-titulo" className="section-title mb-4">
             Resumo da loja
           </h2>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <article className="rounded-card border border-border bg-white p-5">
-              <h3 className="text-sm text-text-secondary">Itens publicados</h3>
+            {indicadores.map((indicador) => (
+              <article key={indicador.rotulo} className="card">
+                <h3 className="text-sm text-text-secondary">
+                  {indicador.rotulo}
+                </h3>
 
-              <p className="mt-3 text-3xl font-bold text-text" aria-live="polite">
-                {mostrandoResumo || !dadosResumo
-                  ? "--"
-                  : dadosResumo.itensPublicados}
-              </p>
-            </article>
-
-            <article className="rounded-card border border-border bg-white p-5">
-              <h3 className="text-sm text-text-secondary">Rascunhos</h3>
-
-              <p className="mt-3 text-3xl font-bold text-text" aria-live="polite">
-                {mostrandoResumo || !dadosResumo
-                  ? "--"
-                  : dadosResumo.itensRascunho}
-              </p>
-            </article>
-
-            <article className="rounded-card border border-border bg-white p-5">
-              <h3 className="text-sm text-text-secondary">
-                Fotos cadastradas
-              </h3>
-
-              <p className="mt-3 text-3xl font-bold text-text" aria-live="polite">
-                {mostrandoResumo || !dadosResumo
-                  ? "--"
-                  : dadosResumo.fotosCadastradas}
-              </p>
-            </article>
+                <p
+                  className="mt-3 text-3xl font-bold text-text"
+                  aria-live="polite"
+                >
+                  {mostrandoResumo || !dadosResumo ? "--" : indicador.valor}
+                </p>
+              </article>
+            ))}
           </div>
         </section>
       </div>

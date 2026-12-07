@@ -1,8 +1,16 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
 
 import LayoutPainel from "../../components/layout/LayoutPainel";
-import type { ItemListaResumo, ItemModalidade, ItemSituacao } from "../../schemas/item";
+import Alerta from "../../components/ui/Alerta";
+import Button from "../../components/ui/Button";
+import ButtonLink from "../../components/ui/ButtonLink";
+import ModalConfirmacao from "../../components/ui/ModalConfirmacao";
+import { formatarPreco } from "../../lib/formatar";
+import type {
+  ItemListaResumo,
+  ItemModalidade,
+  ItemSituacao,
+} from "../../schemas/item";
 import {
   alterarSituacaoItem,
   excluirItem,
@@ -22,13 +30,6 @@ const situacoes: Array<{ value: ItemSituacao | ""; label: string }> = [
   { value: "arquivado", label: "Arquivado" },
 ];
 
-function formatarPreco(valor: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(valor);
-}
-
 function rotuloSituacao(situacao: ItemSituacao): string {
   return situacoes.find((opcao) => opcao.value === situacao)?.label ?? situacao;
 }
@@ -40,28 +41,39 @@ function ItensLista() {
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [itemParaExcluir, setItemParaExcluir] =
+    useState<ItemListaResumo | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
+  const requisicao = useRef(0);
 
   async function carregarItens() {
+    const idRequisicao = ++requisicao.current;
+
     setCarregando(true);
     setErro("");
 
     try {
-      setItens(
-        await listarItensDaLoja({
-          modalidade: modalidade || undefined,
-          situacao: situacao || undefined,
-          busca: busca.trim() || undefined,
-        }),
-      );
+      const resultado = await listarItensDaLoja({
+        modalidade: modalidade || undefined,
+        situacao: situacao || undefined,
+        busca: busca.trim() || undefined,
+      });
+
+      // Descarta respostas antigas (ex.: digitação rápida na busca).
+      if (idRequisicao !== requisicao.current) return;
+      setItens(resultado);
     } catch (erroCarregamento) {
       console.error("Erro ao carregar itens:", erroCarregamento);
-      setErro(
-        erroCarregamento instanceof Error
-          ? erroCarregamento.message
-          : "Não foi possível carregar os itens.",
-      );
+      if (idRequisicao === requisicao.current) {
+        setErro(
+          erroCarregamento instanceof Error
+            ? erroCarregamento.message
+            : "Não foi possível carregar os itens.",
+        );
+      }
     } finally {
-      setCarregando(false);
+      if (idRequisicao === requisicao.current) setCarregando(false);
     }
   }
 
@@ -69,51 +81,54 @@ function ItensLista() {
     void carregarItens();
   }, [modalidade, situacao, busca]);
 
-  async function publicar(itemId: string) {
-    await alterarSituacaoItem(itemId, "publicado");
-    await carregarItens();
+  async function mudarSituacao(itemId: string, novaSituacao: ItemSituacao) {
+    try {
+      await alterarSituacaoItem(itemId, novaSituacao);
+      await carregarItens();
+    } catch (erroSituacao) {
+      console.error("Erro ao alterar situação do item:", erroSituacao);
+      setErro("Não foi possível alterar a situação do item. Tente novamente.");
+    }
   }
 
-  async function arquivar(itemId: string) {
-    await alterarSituacaoItem(itemId, "arquivado");
-    await carregarItens();
+  function abrirExclusao(item: ItemListaResumo) {
+    setErroExclusao("");
+    setItemParaExcluir(item);
   }
 
-  async function remover(itemId: string) {
-    const confirmado = window.confirm("Deseja excluir este item? A foto também será removida do Storage.");
-    if (!confirmado) return;
+  async function confirmarExclusao() {
+    if (!itemParaExcluir) return;
+
+    setExcluindo(true);
+    setErroExclusao("");
 
     try {
-      await excluirItem(itemId);
-      await carregarItens();
-    } catch (erroExclusao) {
-      console.error("Erro ao excluir item:", erroExclusao);
-      setErro(
-        erroExclusao instanceof Error
-          ? erroExclusao.message
-          : "Não foi possível excluir o item.",
-      );
+      await excluirItem(itemParaExcluir.id);
+    } catch (erroOperacao) {
+      console.error("Erro ao excluir item:", erroOperacao);
+      setErroExclusao("Não foi possível excluir o item. Tente novamente.");
+      setExcluindo(false);
+      return;
     }
+
+    setExcluindo(false);
+    setItemParaExcluir(null);
+    await carregarItens();
   }
 
   return (
     <LayoutPainel>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <div className="flex flex-col gap-6">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm text-text-secondary">Painel da loja</p>
-            <h1 className="mt-1 text-2xl font-bold text-text">Itens do catálogo</h1>
+            <p className="page-eyebrow">Painel da loja</p>
+            <h1 className="page-title">Itens do catálogo</h1>
           </div>
 
-          <Link
-            to="/painel/itens/novo"
-            className="rounded-button bg-primary px-5 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover"
-          >
-            Novo item
-          </Link>
+          <ButtonLink to="/painel/itens/novo">Novo item</ButtonLink>
         </header>
 
-        <section className="rounded-card border border-border bg-card p-4">
+        <section className="card p-4">
           <div className="grid gap-4 md:grid-cols-[1.5fr_1fr_1fr]">
             <label className="form-field">
               <span className="form-label">Buscar por nome</span>
@@ -130,7 +145,9 @@ function ItensLista() {
               <select
                 className="form-control"
                 value={modalidade}
-                onChange={(evento) => setModalidade(evento.target.value as ItemModalidade | "")}
+                onChange={(evento) =>
+                  setModalidade(evento.target.value as ItemModalidade | "")
+                }
               >
                 {modalidades.map((opcao) => (
                   <option key={opcao.value || "todas"} value={opcao.value}>
@@ -145,7 +162,9 @@ function ItensLista() {
               <select
                 className="form-control"
                 value={situacao}
-                onChange={(evento) => setSituacao(evento.target.value as ItemSituacao | "")}
+                onChange={(evento) =>
+                  setSituacao(evento.target.value as ItemSituacao | "")
+                }
               >
                 {situacoes.map((opcao) => (
                   <option key={opcao.value || "todos"} value={opcao.value}>
@@ -157,25 +176,30 @@ function ItensLista() {
           </div>
         </section>
 
-        {erro && (
-          <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {erro}
-          </p>
-        )}
+        {erro && <Alerta>{erro}</Alerta>}
 
         {carregando ? (
-          <p className="text-sm text-text-secondary">Carregando itens...</p>
+          <p role="status" className="text-sm text-text-secondary">
+            Carregando itens...
+          </p>
         ) : itens.length === 0 ? (
-          <div className="rounded-card border border-dashed border-border bg-card p-8 text-center text-sm text-text-secondary">
+          <div className="empty-state">
             Nenhum item encontrado com os filtros atuais.
           </div>
         ) : (
           <div className="grid gap-4">
             {itens.map((item) => (
-              <article key={item.id} className="flex flex-col gap-4 rounded-card border border-border bg-card p-4 md:flex-row md:items-center">
-                <div className="h-24 w-full overflow-hidden rounded border border-border bg-surface md:w-32">
+              <article
+                key={item.id}
+                className="card flex flex-col gap-4 p-4 md:flex-row md:items-center"
+              >
+                <div className="h-24 w-full overflow-hidden rounded-card border border-border bg-surface md:w-32">
                   {item.foto_url ? (
-                    <img src={item.foto_url} alt={item.titulo} className="h-full w-full object-cover" />
+                    <img
+                      src={item.foto_url}
+                      alt={item.titulo}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="flex h-full items-center justify-center text-xs text-text-secondary">
                       Sem imagem
@@ -185,61 +209,77 @@ function ItensLista() {
 
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg font-semibold text-text">{item.titulo}</h2>
-                    <span className="rounded-full border border-border bg-white px-2 py-1 text-[10px] uppercase tracking-[0.08em] text-text-secondary">
-                      {item.modalidade}
-                    </span>
-                    <span className="rounded-full border border-border bg-white px-2 py-1 text-[10px] uppercase tracking-[0.08em] text-text-secondary">
+                    <h2 className="text-lg font-semibold text-text">
+                      {item.titulo}
+                    </h2>
+                    <span className="badge">{item.modalidade}</span>
+                    <span className="badge">
                       {rotuloSituacao(item.situacao)}
                     </span>
                   </div>
 
                   <p className="mt-2 text-sm text-text-secondary">
-                    {item.tipo === "servico" ? "Preço mínimo: " : "Preço fixo: "}
+                    {item.tipo === "servico"
+                      ? "Preço mínimo: "
+                      : "Preço fixo: "}
                     {formatarPreco(item.preco_base)}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap gap-2 md:justify-end">
-                  <Link
+                  <ButtonLink
                     to={`/painel/itens/${item.id}`}
-                    className="rounded-button border border-border bg-white px-3 py-2 text-xs font-semibold text-text transition-colors hover:bg-surface"
+                    variante="secundario"
+                    tamanho="sm"
                   >
                     Editar
-                  </Link>
+                  </ButtonLink>
 
-                  {item.situacao !== "publicado" && (
-                    <button
-                      type="button"
-                      onClick={() => void publicar(item.id)}
-                      className="rounded-button border border-border bg-white px-3 py-2 text-xs font-semibold text-text transition-colors hover:bg-surface"
+                  {item.situacao !== "publicado" ? (
+                    <Button
+                      variante="secundario"
+                      tamanho="sm"
+                      onClick={() => void mudarSituacao(item.id, "publicado")}
                     >
                       Publicar
-                    </button>
-                  )}
-
-                  {item.situacao === "publicado" && (
-                    <button
-                      type="button"
-                      onClick={() => void arquivar(item.id)}
-                      className="rounded-button border border-border bg-white px-3 py-2 text-xs font-semibold text-text transition-colors hover:bg-surface"
+                    </Button>
+                  ) : (
+                    <Button
+                      variante="secundario"
+                      tamanho="sm"
+                      onClick={() => void mudarSituacao(item.id, "arquivado")}
                     >
                       Arquivar
-                    </button>
+                    </Button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => void remover(item.id)}
-                    className="rounded-button border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+                  <Button
+                    variante="perigoContorno"
+                    tamanho="sm"
+                    onClick={() => abrirExclusao(item)}
                   >
                     Excluir
-                  </button>
+                  </Button>
                 </div>
               </article>
             ))}
           </div>
         )}
+
+        <ModalConfirmacao
+          aberto={itemParaExcluir !== null}
+          titulo="Excluir item"
+          textoConfirmar="Excluir"
+          textoCarregando="Excluindo..."
+          variante="perigo"
+          carregando={excluindo}
+          erro={erroExclusao}
+          onConfirmar={() => void confirmarExclusao()}
+          onCancelar={() => setItemParaExcluir(null)}
+        >
+          Deseja excluir <strong>{itemParaExcluir?.titulo}</strong>? A foto do
+          item também será removida.
+        </ModalConfirmacao>
       </div>
     </LayoutPainel>
   );

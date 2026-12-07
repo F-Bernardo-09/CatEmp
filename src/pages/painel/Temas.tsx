@@ -2,14 +2,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import LayoutPainel from "../../components/layout/LayoutPainel";
+import Alerta from "../../components/ui/Alerta";
+import Button from "../../components/ui/Button";
+import ModalConfirmacao from "../../components/ui/ModalConfirmacao";
+import { mensagemDoErro } from "../../lib/erros";
 import type { Tema } from "../../services/temas";
-import { criarTema, excluirTema, listarTemasDaLoja } from "../../services/temas";
-
-function mensagemDoErro(erro: unknown): string {
-  return erro instanceof Error
-    ? erro.message
-    : "Não foi possível concluir a operação.";
-}
+import {
+  criarTema,
+  excluirTema,
+  listarTemasDaLoja,
+} from "../../services/temas";
 
 function Temas() {
   const [temas, setTemas] = useState<Tema[]>([]);
@@ -17,10 +19,15 @@ function Temas() {
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [erroFormulario, setErroFormulario] = useState("");
+  const [temaParaExcluir, setTemaParaExcluir] = useState<Tema | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
 
+  // Só a carga inicial mostra "Carregando...". Depois a lista atualiza sem piscar.
   async function carregarTemas() {
-    setCarregando(true);
     setErro("");
+
     try {
       setTemas(await listarTemasDaLoja());
     } catch (erroCarregamento) {
@@ -38,59 +45,65 @@ function Temas() {
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     setSalvando(true);
-    setErro("");
+    setErroFormulario("");
+
     try {
       await criarTema(nome);
       setNome("");
       await carregarTemas();
     } catch (erroSalvamento) {
       console.error("Erro ao criar tema:", erroSalvamento);
-      setErro(mensagemDoErro(erroSalvamento));
+      setErroFormulario(mensagemDoErro(erroSalvamento));
     } finally {
       setSalvando(false);
     }
   }
 
-  async function remover(tema: Tema) {
-    if (
-      !window.confirm(
-        `Excluir o tema "${tema.nome}"? Temas associados a fotos não podem ser excluídos.`,
-      )
-    ) {
+  function abrirExclusao(tema: Tema) {
+    setErroExclusao("");
+    setTemaParaExcluir(tema);
+  }
+
+  async function confirmarExclusao() {
+    if (!temaParaExcluir) return;
+
+    setExcluindo(true);
+    setErroExclusao("");
+
+    try {
+      await excluirTema(temaParaExcluir.id);
+    } catch (erroOperacao) {
+      console.error("Erro ao excluir tema:", erroOperacao);
+      setErroExclusao(
+        "Não foi possível excluir. Verifique se o tema está associado a fotos e tente novamente.",
+      );
+      setExcluindo(false);
       return;
     }
 
-    setErro("");
-    try {
-      await excluirTema(tema.id);
-      await carregarTemas();
-    } catch (erroExclusao) {
-      console.error("Erro ao excluir tema:", erroExclusao);
-      setErro(mensagemDoErro(erroExclusao));
-    }
+    setExcluindo(false);
+    setTemaParaExcluir(null);
+    await carregarTemas();
   }
 
   return (
     <LayoutPainel>
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
+      <div className="panel-page">
+        <header className="page-header">
           <div>
-            <p className="text-sm text-text-secondary">Painel da loja</p>
-            <h1 className="mt-1 text-2xl font-bold text-text">Temas</h1>
+            <p className="page-eyebrow">Painel da loja</p>
+            <h1 className="page-title">Temas</h1>
           </div>
-          <Link
-            to="/painel"
-            className="text-sm font-medium text-text-secondary underline hover:text-text"
-          >
+          <Link to="/painel" className="link-muted">
             Voltar ao painel
           </Link>
         </header>
 
-        <form
-          onSubmit={salvar}
-          className="flex flex-col gap-4 rounded-card border border-border bg-card p-5"
-        >
-          <h2 className="text-lg font-semibold text-text">Adicionar tema</h2>
+        {erro && <Alerta>{erro}</Alerta>}
+
+        <form onSubmit={salvar} className="card flex flex-col gap-4">
+          <h2 className="section-title">Adicionar tema</h2>
+
           <label className="form-field">
             <span className="form-label">Nome</span>
             <input
@@ -101,47 +114,38 @@ function Temas() {
               required
             />
           </label>
-          {erro && (
+
+          {erroFormulario && (
             <p role="alert" className="form-error">
-              {erro}
+              {erroFormulario}
             </p>
           )}
-          <button
-            type="submit"
-            disabled={salvando}
-            className="self-start rounded-button bg-primary px-6 py-3 text-sm font-semibold text-text-inverse transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
+
+          <Button type="submit" disabled={salvando} className="self-start">
             {salvando ? "Salvando..." : "Adicionar tema"}
-          </button>
+          </Button>
         </form>
 
         <section aria-labelledby="temas-cadastrados">
-          <h2
-            id="temas-cadastrados"
-            className="mb-3 text-lg font-semibold text-text"
-          >
+          <h2 id="temas-cadastrados" className="section-title mb-3">
             Temas cadastrados
           </h2>
+
           {carregando ? (
             <p role="status" className="text-sm text-text-secondary">
               Carregando temas...
             </p>
           ) : temas.length === 0 ? (
-            <p className="text-sm text-text-secondary">
-              Nenhum tema cadastrado.
-            </p>
+            <div className="empty-state">Nenhum tema cadastrado.</div>
           ) : (
-            <ul className="flex flex-col divide-y divide-border rounded-card border border-border bg-card">
+            <ul className="list-card">
               {temas.map((tema) => (
-                <li
-                  key={tema.id}
-                  className="flex flex-wrap items-center justify-between gap-3 p-4"
-                >
+                <li key={tema.id} className="list-row">
                   <span className="font-medium text-text">{tema.nome}</span>
                   <button
                     type="button"
-                    onClick={() => void remover(tema)}
-                    className="text-sm font-medium text-red-700 underline"
+                    onClick={() => abrirExclusao(tema)}
+                    className="link-danger text-sm"
                   >
                     Excluir
                   </button>
@@ -150,6 +154,21 @@ function Temas() {
             </ul>
           )}
         </section>
+
+        <ModalConfirmacao
+          aberto={temaParaExcluir !== null}
+          titulo="Excluir tema"
+          textoConfirmar="Excluir"
+          textoCarregando="Excluindo..."
+          variante="perigo"
+          carregando={excluindo}
+          erro={erroExclusao}
+          onConfirmar={() => void confirmarExclusao()}
+          onCancelar={() => setTemaParaExcluir(null)}
+        >
+          Excluir o tema <strong>{temaParaExcluir?.nome}</strong>? Temas
+          associados a fotos não podem ser excluídos.
+        </ModalConfirmacao>
       </div>
     </LayoutPainel>
   );

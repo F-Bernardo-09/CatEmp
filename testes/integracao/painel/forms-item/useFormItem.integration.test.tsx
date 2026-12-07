@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import useFormItem from "./useFormItem";
+import useFormItem from "../../../../src/components/painel/forms-item/useFormItem";
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -17,7 +17,7 @@ vi.mock("react-router", () => ({
   useNavigate: () => mocks.navigate,
 }));
 
-vi.mock("../../../lib/supabase", () => ({
+vi.mock("../../../../src/lib/supabase", () => ({
   supabase: {
     auth: {
       getUser: mocks.getUser,
@@ -25,27 +25,27 @@ vi.mock("../../../lib/supabase", () => ({
   },
 }));
 
-vi.mock("../../../services/itens", () => ({
+vi.mock("../../../../src/services/itens", () => ({
   criarItem: mocks.createItem,
   atualizarItem: mocks.updateItem,
   obterItem: vi.fn(),
 }));
 
-vi.mock("../../../services/fotos", () => ({
+vi.mock("../../../../src/services/fotos", () => ({
   obterEstadoFotos: mocks.obterEstadoFotos,
   enviarFotosItem: mocks.enviarFotosItem,
 }));
 
-vi.mock("../../../services/categorias", () => ({
+vi.mock("../../../../src/services/categorias", () => ({
   vincularCategorias: mocks.vincularCategorias,
 }));
 
-vi.mock("../../../services/extras", () => ({
+vi.mock("../../../../src/services/extras", () => ({
   listarExtrasServico: vi.fn(),
   criarExtrasServico: vi.fn(),
 }));
 
-vi.mock("../../../services/temas", () => ({
+vi.mock("../../../../src/services/temas", () => ({
   listarTemas: vi.fn(),
 }));
 

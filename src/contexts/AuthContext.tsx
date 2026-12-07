@@ -1,4 +1,12 @@
-import { createContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 import * as authService from "../services/auth";
@@ -8,6 +16,7 @@ interface AuthContextData {
   usuario: User | null;
   perfil: Usuario | null;
   carregando: boolean;
+  /** Sessão válida E perfil ativo. A segurança real continua nas políticas RLS. */
   autenticado: boolean;
   entrar: (email: string, senha: string) => Promise<Usuario>;
   sair: () => Promise<void>;
@@ -26,6 +35,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [perfil, setPerfil] = useState<Usuario | null>(null);
   const [carregando, setCarregando] = useState(true);
 
+  // Espelho síncrono do perfil e contador para descartar respostas antigas.
+  const perfilAtual = useRef<Usuario | null>(null);
+  const requisicaoPerfil = useRef(0);
+
+  const definirPerfil = useCallback((novo: Usuario | null) => {
+    perfilAtual.current = novo;
+    setPerfil(novo);
+  }, []);
+
   useEffect(() => {
     let ativo = true;
     let temporizador: ReturnType<typeof setTimeout>;
@@ -33,32 +51,30 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async function carregarUsuario(usuarioAuth: User | null) {
       if (!ativo) return;
 
+      const idRequisicao = ++requisicaoPerfil.current;
+      const vigente = () => ativo && idRequisicao === requisicaoPerfil.current;
+
       setUsuario(usuarioAuth);
 
       if (!usuarioAuth) {
-        setPerfil(null);
+        definirPerfil(null);
         setCarregando(false);
         return;
       }
 
-      setCarregando(true);
+      // Mesmo usuário (ex.: evento ao voltar para a aba): atualiza sem
+      // ligar "carregando", para os guards não desmontarem a página.
+      const jaCarregado = perfilAtual.current?.id === usuarioAuth.id;
+      if (!jaCarregado) setCarregando(true);
 
       try {
         const dadosPerfil = await authService.obterPerfil(usuarioAuth.id);
-
-        if (ativo) {
-          setPerfil(dadosPerfil);
-        }
+        if (vigente()) definirPerfil(dadosPerfil);
       } catch (erro) {
         console.error("Erro ao carregar perfil:", erro);
-
-        if (ativo) {
-          setPerfil(null);
-        }
+        if (vigente() && !jaCarregado) definirPerfil(null);
       } finally {
-        if (ativo) {
-          setCarregando(false);
-        }
+        if (vigente()) setCarregando(false);
       }
     }
 
@@ -67,6 +83,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } = supabase.auth.onAuthStateChange((_evento, sessao) => {
       clearTimeout(temporizador);
 
+      // O setTimeout é intencional: chamar o Supabase de dentro deste
+      // callback pode causar deadlock. Não remover.
       temporizador = setTimeout(() => {
         void carregarUsuario(sessao?.user ?? null);
       }, 0);
@@ -77,30 +95,37 @@ export function AuthProvider({ children }: AuthProviderProps) {
       clearTimeout(temporizador);
       subscription.unsubscribe();
     };
+  }, [definirPerfil]);
+
+  const entrar = useCallback(
+    async (email: string, senha: string): Promise<Usuario> => {
+      const sessao = await authService.entrar(email, senha);
+
+      requisicaoPerfil.current++; // invalida carregamentos em andamento
+      setUsuario(sessao.usuario);
+      definirPerfil(sessao.perfil);
+      setCarregando(false);
+
+      return sessao.perfil;
+    },
+    [definirPerfil],
+  );
+
+  const sair = useCallback(async () => {
+    await authService.sair();
   }, []);
 
-  async function entrar(email: string, senha: string): Promise<Usuario> {
-    const sessao = await authService.entrar(email, senha);
-
-    setUsuario(sessao.usuario);
-    setPerfil(sessao.perfil);
-    setCarregando(false);
-
-    return sessao.perfil;
-  }
-
-  async function sair() {
-    await authService.sair();
-  }
-
-  const valor: AuthContextData = {
-    usuario,
-    perfil,
-    carregando,
-    autenticado: usuario !== null,
-    entrar,
-    sair,
-  };
+  const valor = useMemo<AuthContextData>(
+    () => ({
+      usuario,
+      perfil,
+      carregando,
+      autenticado: usuario !== null && perfil?.situacao === "ativa",
+      entrar,
+      sair,
+    }),
+    [usuario, perfil, carregando, entrar, sair],
+  );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }

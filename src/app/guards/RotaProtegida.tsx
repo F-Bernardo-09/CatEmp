@@ -1,16 +1,34 @@
-import { Navigate, Outlet } from "react-router";
-import { useAuth } from "../../hooks/useAuth";
-import Carregando from "../../components/ui/Carregando";
+import { Navigate, Outlet, useLocation } from "react-router";
 
-function RotaProtegida() {
-  const { autenticado, carregando } = useAuth();
+import Carregando from "../../components/ui/Carregando";
+import { useAuth } from "../../hooks/useAuth";
+import type { Usuario } from "../../types/database";
+
+interface RotaProtegidaProps {
+  /** Se informado, só esse papel acessa. Os demais vão para /painel. */
+  papel?: Usuario["papel"];
+}
+
+function RotaProtegida({ papel }: RotaProtegidaProps) {
+  const { autenticado, perfil, carregando } = useAuth();
+  const location = useLocation();
 
   if (carregando) {
-    return <Carregando mensagem="Verificando autenticação..." />;
+    return <Carregando mensagem="Verificando permissões..." />;
   }
 
   if (!autenticado) {
-    return <Navigate to="/entrar" replace />;
+    return (
+      <Navigate
+        to="/entrar"
+        replace
+        state={{ de: `${location.pathname}${location.search}` }}
+      />
+    );
+  }
+
+  if (papel && perfil?.papel !== papel) {
+    return <Navigate to="/painel" replace />;
   }
 
   return <Outlet />;

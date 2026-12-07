@@ -1,16 +1,12 @@
-import { Link } from "react-router";
-
 import Cabecalho from "./Cabecalho";
+import ButtonLink from "../ui/ButtonLink";
 
 function CabecalhoPublico() {
   return (
     <Cabecalho destino="/">
-      <Link
-        to="/entrar"
-        className="rounded-button border border-text-inverse/30 px-4 py-2 transition-colors hover:bg-white/10"
-      >
+      <ButtonLink to="/entrar" variante="contornoInverso" tamanho="sm">
         Iniciar sessão
-      </Link>
+      </ButtonLink>
     </Cabecalho>
   );
 }

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-import { useAuth } from "../../hooks/useAuth";
-import Button from "../ui/Button";
+import BotaoSair from "./BotaoSair";
 import Cabecalho from "./Cabecalho";
 
 interface LayoutAdminProps {
@@ -9,16 +8,13 @@ interface LayoutAdminProps {
 }
 
 function LayoutAdmin({ children }: LayoutAdminProps) {
-  const { sair } = useAuth();
-
   return (
-    <div>
+    <div className="flex min-h-screen flex-col">
       <Cabecalho destino="/admin/tokens">
-        <Button variante="contorno" larguraTotal={false} onClick={sair}>
-          Sair da sessão
-        </Button>
+        <BotaoSair fundoEscuro />
       </Cabecalho>
-      <main>{children}</main>
+
+      <main className="flex flex-1 flex-col">{children}</main>
     </div>
   );
 }
